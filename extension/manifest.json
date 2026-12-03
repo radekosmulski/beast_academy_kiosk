@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Math Minutes",
+  "description": "Earn YouTube Kids minutes by finishing Beast Academy lessons.",
+  "version": "0.1.0",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["tabs"],
+  "host_permissions": [
+    "http://127.0.0.1:8080/*",
+    "https://beastacademy.com/*",
+    "https://*.beastacademy.com/*",
+    "https://youtubekids.com/*",
+    "https://*.youtubekids.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://youtubekids.com/*", "https://*.youtubekids.com/*"],
+      "js": ["overlay.js", "yt-timer.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://beastacademy.com/*", "https://*.beastacademy.com/*"],
+      "js": ["ba-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://beastacademy.com/*", "https://*.beastacademy.com/*"],
+      "js": ["overlay.js", "detector.js", "ba-bridge.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "update_url": "http://127.0.0.1:8080/extension/update.xml"
+}

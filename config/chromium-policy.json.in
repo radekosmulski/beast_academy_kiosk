@@ -1,0 +1,44 @@
+{
+  "URLBlocklist": ["*", "chrome://*", "file://*", "javascript://*"],
+  "URLAllowlist": [
+    "http://127.0.0.1:__PORT__",
+    "beastacademy.com",
+    "youtubekids.com",
+    "accounts.google.com",
+    "accounts.youtube.com"
+  ],
+
+  "ExtensionInstallBlocklist": ["*"],
+  "ExtensionInstallForcelist": ["__EXT_ID__;http://127.0.0.1:__PORT__/extension/update.xml"],
+  "ExtensionInstallAllowlist": ["__EXT_ID__"],
+
+  "DeveloperToolsAvailability": 2,
+  "IncognitoModeAvailability": 1,
+  "BrowserGuestModeEnabled": false,
+  "BrowserAddPersonEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "PaymentMethodQueryEnabled": false,
+  "DownloadRestrictions": 3,
+  "PrintingEnabled": false,
+  "TranslateEnabled": false,
+  "BookmarkBarEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "PromotionsEnabled": false,
+  "TaskManagerEndProcessEnabled": false,
+  "AllowFileSelectionDialogs": false,
+  "DefaultNotificationsSetting": 2,
+  "DefaultGeolocationSetting": 2,
+  "AudioCaptureAllowed": false,
+  "VideoCaptureAllowed": false,
+
+  "HomepageLocation": "http://127.0.0.1:__PORT__/",
+  "HomepageIsNewTabPage": false,
+  "NewTabPageLocation": "http://127.0.0.1:__PORT__/",
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": ["http://127.0.0.1:__PORT__/"]
+}

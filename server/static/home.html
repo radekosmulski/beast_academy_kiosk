@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Minutes</title>
+<style>
+  :root {
+    --bg: #fff8ec; --ink: #2b2140; --muted: #7a6f8c;
+    --math: #ff6b4a; --math-dark: #d94a2b;
+    --yt: #3b82f6; --yt-dark: #2563eb;
+    --card: #ffffff; --line: #f0e4cf;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Noto Sans", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4vh; padding: 4vh 4vw; user-select: none; cursor: default;
+  }
+  .bank { text-align: center; }
+  .bank .label { font-size: clamp(18px, 2.6vw, 28px); color: var(--muted); font-weight: 600; }
+  .bank .time {
+    font-size: clamp(64px, 13vw, 160px); font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.03em; margin-top: 1vh;
+  }
+  .bank .unit { font-size: clamp(18px, 2.6vw, 28px); color: var(--muted); }
+  .msg {
+    font-size: clamp(18px, 2.4vw, 26px); font-weight: 700; padding: 12px 24px;
+    border-radius: 999px; background: #ffe2d9; color: var(--math-dark); display: none;
+  }
+  .msg.show { display: block; }
+  .choices { display: flex; gap: 3vw; width: 100%; max-width: 1000px; }
+  .choice {
+    flex: 1; border: 0; border-radius: 28px; padding: 4vh 2vw; color: #fff;
+    font: inherit; cursor: pointer; text-align: center;
+    box-shadow: 0 8px 0 rgba(0,0,0,.18); transition: transform .08s, box-shadow .08s;
+  }
+  .choice:active { transform: translateY(6px); box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+  .choice .icon { font-size: clamp(48px, 8vw, 96px); line-height: 1; }
+  .choice .title { font-size: clamp(22px, 3.4vw, 40px); font-weight: 800; margin-top: 1.5vh; }
+  .choice .sub { font-size: clamp(14px, 1.8vw, 20px); opacity: .9; margin-top: .8vh; }
+  .math { background: var(--math); }
+  .yt { background: var(--yt); }
+  .choice:disabled { background: #c9c1d6; cursor: not-allowed; box-shadow: 0 8px 0 rgba(0,0,0,.08); }
+  .recent { width: 100%; max-width: 1000px; }
+  .recent h2 { font-size: clamp(14px, 1.6vw, 18px); color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .recent ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; flex-wrap: wrap; }
+  .recent li {
+    background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+    padding: 8px 14px; font-size: clamp(13px, 1.5vw, 17px);
+  }
+  .recent li b { color: var(--math-dark); }
+  .offline { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    color: var(--muted); font-size: 14px; display: none; }
+</style>
+</head>
+<body>
+  <div class="msg" id="msg"></div>
+
+  <div class="bank">
+    <div class="label">Your YouTube time</div>
+    <div class="time" id="time">–:––</div>
+    <div class="unit" id="unit">&nbsp;</div>
+  </div>
+
+  <div class="choices">
+    <button class="choice math" id="math">
+      <div class="icon">🧮</div>
+      <div class="title">Do maths</div>
+      <div class="sub" id="mathSub">Earn up to 10 minutes per lesson</div>
+    </button>
+    <button class="choice yt" id="yt" disabled>
+      <div class="icon">📺</div>
+      <div class="title">Watch YouTube Kids</div>
+      <div class="sub" id="ytSub">Earn some time first</div>
+    </button>
+  </div>
+
+  <div class="recent" id="recentBox" hidden>
+    <h2>Recently earned</h2>
+    <ul id="recent"></ul>
+  </div>
+
+  <div class="offline" id="offline">Can't reach the minute bank. Trying again…</div>
+
+<script>
+  const BA_URL = "https://beastacademy.com/";
+  const YT_URL = "https://www.youtubekids.com/";
+
+  const MESSAGES = {
+    timesup: "⏰ Time's up! Do some maths to earn more.",
+    empty: "You need to earn some minutes first 🙂",
+    offline: "Something went wrong. Ask a grown-up for help.",
+  };
+  const params = new URLSearchParams(location.search);
+  if (MESSAGES[params.get("msg")]) {
+    const m = document.getElementById("msg");
+    m.textContent = MESSAGES[params.get("msg")];
+    m.classList.add("show");
+    history.replaceState(null, "", "/");
+  }
+
+  function fmt(sec) {
+    sec = Math.floor(sec);
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function ago(ts) {
+    const d = (Date.now() / 1000) - ts;
+    if (d < 3600) return Math.max(1, Math.round(d / 60)) + " min ago";
+    if (d < 86400) return Math.round(d / 3600) + " h ago";
+    return new Date(ts * 1000).toLocaleDateString(undefined, { weekday: "short" });
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch("/api/status", { cache: "no-store" });
+      const s = await r.json();
+      document.getElementById("offline").style.display = "none";
+      const bal = s.balance_seconds;
+      document.getElementById("time").textContent = fmt(bal);
+      document.getElementById("unit").textContent = bal >= 60 ? "minutes saved up" : "seconds saved up";
+      const yt = document.getElementById("yt");
+      yt.disabled = bal < 1;
+      document.getElementById("ytSub").textContent =
+        bal < 1 ? "Earn some time first" : "Use your " + fmt(bal);
+      document.getElementById("mathSub").textContent =
+        "Earn up to " + s.rules.max_minutes_per_lesson + " minutes per lesson";
+      const ul = document.getElementById("recent");
+      ul.innerHTML = "";
+      for (const e of s.recent) {
+        const li = document.createElement("li");
+        const b = document.createElement("b");
+        b.textContent = "+" + Math.round(e.seconds / 60) + " min";
+        li.append(b, " · " + (e.note || "lesson") + " · " + ago(e.ts));
+        ul.append(li);
+      }
+      document.getElementById("recentBox").hidden = s.recent.length === 0;
+    } catch (e) {
+      document.getElementById("offline").style.display = "block";
+    }
+  }
+
+  document.getElementById("math").onclick = () => { location.href = BA_URL; };
+  document.getElementById("yt").onclick = () => { location.href = YT_URL; };
+  document.addEventListener("contextmenu", e => e.preventDefault());
+
+  refresh();
+  setInterval(refresh, 5000);
+</script>
+</body>
+</html>

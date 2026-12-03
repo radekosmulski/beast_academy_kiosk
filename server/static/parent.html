@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Minutes · Parent</title>
+<style>
+  :root { --bg:#f6f5f9; --ink:#1f1a2e; --muted:#6e6880; --card:#fff; --line:#e6e2ee;
+          --accent:#3b5bdb; --earn:#2f9e44; --spend:#e8590c; --adjust:#7048e8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 16px; display:flex; justify-content:space-between; align-items:center; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .balance { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rules { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  label { display:block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  input { font: inherit; font-size: 16px; padding: 10px 12px; border:1px solid var(--line); border-radius: 10px; width: 100%; }
+  .row { display:flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 10px;
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: #e9e6f2; color: var(--ink); }
+  button.danger { background: #fa5252; }
+  button.link { background: none; color: var(--muted); padding: 4px 8px; font-weight: 500; }
+  .quick { display:flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .quick button { flex: 1; min-width: 70px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  td.amt { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.when { color: var(--muted); white-space: nowrap; }
+  .earn { color: var(--earn); } .spend { color: var(--spend); } .adjust { color: var(--adjust); }
+  .err { color: #e03131; font-size: 14px; min-height: 20px; margin-top: 8px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  #login { max-width: 320px; margin: 15vh auto 0; }
+</style>
+</head>
+<body>
+<main>
+  <section id="login" class="card" hidden>
+    <h1>Math Minutes</h1>
+    <form id="loginForm">
+      <label for="pin">Parent PIN</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
+      <div class="err" id="loginErr"></div>
+      <button type="submit" style="width:100%">Sign in</button>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <h1>Math Minutes <button class="link" id="logout">Sign out</button></h1>
+
+    <div class="card">
+      <h2>Balance</h2>
+      <div class="balance" id="balance">–</div>
+      <div class="rules" id="rules"></div>
+    </div>
+
+    <div class="card">
+      <h2>Credit a finished lesson</h2>
+      <form id="creditForm" class="row">
+        <input id="correct" type="number" min="0" max="50" inputmode="numeric" placeholder="Problems correct">
+        <button type="submit">Credit</button>
+      </form>
+      <div class="hint" id="creditHint">Use this until automatic detection is set up, or if it misses a lesson.</div>
+    </div>
+
+    <div class="card">
+      <h2>Add or remove minutes</h2>
+      <form id="adjustForm">
+        <div class="row">
+          <input id="minutes" type="number" step="1" inputmode="numeric" placeholder="Minutes (e.g. 5 or -5)">
+          <input id="note" type="text" placeholder="Note (optional)">
+        </div>
+        <div class="quick">
+          <button type="button" class="secondary" data-min="5">+5</button>
+          <button type="button" class="secondary" data-min="10">+10</button>
+          <button type="button" class="secondary" data-min="-5">−5</button>
+          <button type="submit">Apply</button>
+        </div>
+      </form>
+      <div class="err" id="appErr"></div>
+    </div>
+
+    <div class="card">
+      <h2>History</h2>
+      <table><tbody id="ledger"></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const fmt = s => { s = Math.round(s); const neg = s < 0; s = Math.abs(s);
+    return (neg ? "−" : "") + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const when = ts => new Date(ts * 1000).toLocaleString(undefined,
+    { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+  async function api(path, body) {
+    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) } : {});
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && path !== "/api/parent/login") { show(false); throw new Error("login"); }
+    if (!r.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+
+  function show(loggedIn) { $("login").hidden = loggedIn; $("app").hidden = !loggedIn; }
+
+  async function load() {
+    const d = await api("/api/parent/ledger?limit=200");
+    show(true);
+    $("balance").textContent = fmt(d.balance_seconds);
+    $("rules").textContent = `${d.rules.minutes_per_problem} min per correct problem, up to ${d.rules.max_minutes_per_lesson} min per lesson`;
+    const tb = $("ledger"); tb.innerHTML = "";
+    for (const e of d.ledger) {
+      const tr = document.createElement("tr");
+      const label = { earn: "Earned", spend: "Watched", adjust: "Adjusted" }[e.kind] || e.kind;
+      const cells = [[when(e.ts), "when"], [label + (e.note ? " · " + e.note : ""), ""],
+                     [(e.seconds > 0 ? "+" : "") + fmt(e.seconds), "amt " + e.kind]];
+      for (const [text, cls] of cells) { const td = document.createElement("td");
+        td.textContent = text; td.className = cls; tr.append(td); }
+      tb.append(tr);
+    }
+  }
+
+  $("loginForm").onsubmit = async ev => {
+    ev.preventDefault(); $("loginErr").textContent = "";
+    try { await api("/api/parent/login", { pin: $("pin").value }); $("pin").value = ""; await load(); }
+    catch (e) { $("loginErr").textContent = e.message; }
+  };
+  $("logout").onclick = async () => { await api("/api/parent/logout", {}); show(false); };
+
+  $("creditForm").onsubmit = async ev => {
+    ev.preventDefault(); $("appErr").textContent = "";
+    const correct = parseInt($("correct").value, 10);
+    if (!(correct > 0)) return;
+    try { await api("/api/parent/credit-lesson", { correct }); $("correct").value = ""; await load(); }
+    catch (e) { $("appErr").textContent = e.message; }
+  };
+
+  async function adjust(minutes, note) {
+    $("appErr").textContent = "";
+    try { await api("/api/parent/adjust", { minutes, note }); await load(); }
+    catch (e) { $("appErr").textContent = e.message; }
+  }
+  $("adjustForm").onsubmit = ev => {
+    ev.preventDefault();
+    const m = parseFloat($("minutes").value);
+    if (!m) return;
+    adjust(m, $("note").value).then(() => { $("minutes").value = ""; $("note").value = ""; });
+  };
+  document.querySelectorAll("[data-min]").forEach(b =>
+    b.onclick = () => adjust(parseFloat(b.dataset.min), $("note").value));
+
+  load().catch(() => show(false));
+  setInterval(() => { if (!$("app").hidden) load().catch(() => {}); }, 15000);
+</script>
+</body>
+</html>

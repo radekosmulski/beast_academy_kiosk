@@ -1,0 +1,6 @@
+# Installed as ~kiosk/.bash_profile by install.sh.
+# On the first console, start the kiosk. Other consoles get a normal shell
+# (but the kiosk account has no password, so nobody can log in there).
+if [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ]; then
+  exec cage -d -- /opt/math-minutes/kiosk/start-browser.sh
+fi
