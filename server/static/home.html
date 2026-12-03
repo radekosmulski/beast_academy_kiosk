@@ -134,7 +134,7 @@
       for (const e of s.recent) {
         const li = document.createElement("li");
         const b = document.createElement("b");
-        b.textContent = "+" + Math.round(e.seconds / 60) + " min";
+        b.textContent = "+" + Math.round(e.seconds / 30) / 2 + " min";
         li.append(b, " · " + (e.note || "lesson") + " · " + ago(e.ts));
         ul.append(li);
       }

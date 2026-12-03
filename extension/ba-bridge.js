@@ -23,7 +23,7 @@
 
     chrome.runtime.sendMessage({ type: "ba-lesson-complete", ...result }, r => {
       if (!r || r.error) { console.warn("[MathMinutes] earn failed", r); return; }
-      const min = Math.round((r.earned || 0) / 60);
+      const min = Math.round((r.earned || 0) / 30) / 2; // nearest half minute
       overlay.toast(min > 0
         ? `🎉 +${min} minute${min === 1 ? "" : "s"} of YouTube!`
         : "Lesson done! Beat your best score to earn more.");

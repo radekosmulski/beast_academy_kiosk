@@ -27,7 +27,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q \
   chromium cage curl python3 python3-cryptography \
-  avahi-daemon unattended-upgrades \
+  avahi-daemon unattended-upgrades systemd-timesyncd \
   pipewire-audio wireplumber \
   intel-media-va-driver \
   fonts-noto-core fonts-noto-color-emoji

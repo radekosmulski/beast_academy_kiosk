@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS lesson_credit (
     total        INTEGER,
     updated      REAL
 );
+CREATE TABLE IF NOT EXISTS credited_attempt (
+    attempt TEXT PRIMARY KEY,       -- e.g. Beast Academy result id
+    lesson  TEXT,
+    ts      REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -156,13 +161,20 @@ class Bank:
         with self.lock:
             return self._balance()
 
-    def earn(self, lesson, correct, total=None, note=None):
+    def earn(self, lesson, correct, total=None, note=None, attempt=None):
         """Credit a lesson. With repeat_lessons_earn off, each lesson can earn
         at most its full value in total, so a retake only earns the
         improvement over the best attempt. With it on, every completion
-        earns in full (a duplicate report within 2 minutes is ignored)."""
+        earns in full (a duplicate report within 2 minutes is ignored).
+        An attempt id is only ever credited once."""
         now = time.time()
         with self.lock:
+            if attempt:
+                if self.db.execute("SELECT 1 FROM credited_attempt WHERE attempt=?",
+                                   (attempt,)).fetchone():
+                    return 0.0, self._balance()
+                self.db.execute("INSERT INTO credited_attempt(attempt, lesson, ts) VALUES(?, ?, ?)",
+                                (attempt, lesson, now))
             rules = self._rules()
             target = self._lesson_value(correct, rules)
             if lesson:
@@ -352,8 +364,9 @@ class Handler(BaseHTTPRequestHandler):
             lesson = str(body.get("lesson") or "").strip()
             if not lesson:
                 return self._error(HTTPStatus.BAD_REQUEST, "lesson required")
+            attempt = str(body.get("attempt") or "").strip() or None
             earned, bal = self.bank.earn(lesson, int(body.get("correct", 0)),
-                                         body.get("total"), body.get("note"))
+                                         body.get("total"), body.get("note"), attempt)
             return self._json({"earned_seconds": earned, "balance_seconds": bal})
 
         # parent endpoints

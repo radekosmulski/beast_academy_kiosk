@@ -46,7 +46,7 @@ async function handle(msg, sender) {
     }
     case "ba-lesson-complete": {
       const r = await api("/api/earn", {
-        lesson: msg.lesson, correct: msg.correct, total: msg.total, note: msg.note,
+        lesson: msg.lesson, attempt: msg.attempt, correct: msg.correct, total: msg.total, note: msg.note,
       });
       return { earned: r.earned_seconds, balance: r.balance_seconds };
     }
