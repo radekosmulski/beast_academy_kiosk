@@ -84,6 +84,26 @@
     </div>
 
     <div class="card">
+      <h2>Earning rules</h2>
+      <form id="rulesForm">
+        <div class="row">
+          <div><label for="rRate">Minutes per correct problem</label>
+            <input id="rRate" type="number" step="0.5" min="0" max="10"></div>
+          <div><label for="rCap">Cap per lesson (minutes)</label>
+            <input id="rCap" type="number" step="1" min="0" max="120"></div>
+          <div><label for="rMult">Multiplier</label>
+            <input id="rMult" type="number" step="0.25" min="0" max="10"></div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)">
+          <input id="rRepeat" type="checkbox" style="width:auto">
+          Repeated lessons earn full minutes
+        </label>
+        <div class="hint">Off: a retake only earns the improvement on her best score.</div>
+        <div class="quick"><button type="submit">Save rules</button></div>
+      </form>
+    </div>
+
+    <div class="card">
       <h2>History</h2>
       <table><tbody id="ledger"></tbody></table>
     </div>
@@ -112,7 +132,14 @@
     const d = await api("/api/parent/ledger?limit=200");
     show(true);
     $("balance").textContent = fmt(d.balance_seconds);
-    $("rules").textContent = `${d.rules.minutes_per_problem} min per correct problem, up to ${d.rules.max_minutes_per_lesson} min per lesson`;
+    const r = d.rules;
+    $("rules").textContent = `${r.minutes_per_problem} min per correct problem, capped at ${r.max_minutes_per_lesson}` +
+      (r.multiplier != 1 ? `, ×${r.multiplier} = up to ${r.max_minutes_per_lesson_total} min per lesson` : " min per lesson") +
+      (r.repeat_lessons_earn ? " · repeats earn in full" : " · retakes earn the improvement only");
+    if (!$("rulesForm").contains(document.activeElement)) {
+      $("rRate").value = r.minutes_per_problem; $("rCap").value = r.max_minutes_per_lesson;
+      $("rMult").value = r.multiplier; $("rRepeat").checked = !!r.repeat_lessons_earn;
+    }
     const tb = $("ledger"); tb.innerHTML = "";
     for (const e of d.ledger) {
       const tr = document.createElement("tr");
@@ -138,6 +165,16 @@
     if (!(correct > 0)) return;
     try { await api("/api/parent/credit-lesson", { correct }); $("correct").value = ""; await load(); }
     catch (e) { $("appErr").textContent = e.message; }
+  };
+
+  $("rulesForm").onsubmit = async ev => {
+    ev.preventDefault(); $("appErr").textContent = "";
+    try {
+      await api("/api/parent/rules", {
+        minutes_per_problem: parseFloat($("rRate").value), max_minutes_per_lesson: parseFloat($("rCap").value),
+        multiplier: parseFloat($("rMult").value), repeat_lessons_earn: $("rRepeat").checked });
+      document.activeElement.blur(); await load();
+    } catch (e) { $("appErr").textContent = e.message; }
   };
 
   async function adjust(minutes, note) {

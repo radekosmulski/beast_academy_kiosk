@@ -128,7 +128,7 @@
       document.getElementById("ytSub").textContent =
         bal < 1 ? "Earn some time first" : "Use your " + fmt(bal);
       document.getElementById("mathSub").textContent =
-        "Earn up to " + s.rules.max_minutes_per_lesson + " minutes per lesson";
+        "Earn up to " + s.rules.max_minutes_per_lesson_total + " minutes per lesson";
       const ul = document.getElementById("recent");
       ul.innerHTML = "";
       for (const e of s.recent) {

@@ -31,9 +31,22 @@ DEFAULTS = {
     "port": 8080,
     "db_path": "/var/lib/math-minutes/bank.db",
     "www_dir": "/var/lib/math-minutes/www",
-    "minutes_per_problem": 1,
-    "max_minutes_per_lesson": 10,
 }
+
+# Earning rules. Starting values; the parent page can change them at any time
+# (saved in the database, so they survive re-running the installer).
+RULE_DEFAULTS = {
+    "minutes_per_problem": 1.0,     # per correct problem...
+    "max_minutes_per_lesson": 10.0, # ...capped per lesson...
+    "multiplier": 1.5,              # ...then multiplied (1.5 -> up to 15 min)
+    "repeat_lessons_earn": True,    # False: retakes only earn the improvement
+}
+RULE_LIMITS = {
+    "minutes_per_problem": (0, 10),
+    "max_minutes_per_lesson": (0, 120),
+    "multiplier": (0, 10),
+}
+REPEAT_GUARD = 120  # ignore a second report of the same lesson within 2 min
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ledger (
@@ -104,29 +117,66 @@ class Bank:
                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                         (key, str(value)))
 
-    def lesson_value(self, correct):
-        rate = float(self.cfg["minutes_per_problem"]) * 60
-        cap = float(self.cfg["max_minutes_per_lesson"]) * 60
-        return min(cap, max(0, int(correct)) * rate)
+    def _rules(self):
+        rules = dict(RULE_DEFAULTS)
+        for key in rules:  # config.json can override the starting values
+            if key in self.cfg:
+                rules[key] = self.cfg[key]
+        rules.update(json.loads(self._state("rules", "{}")))
+        rules["max_minutes_per_lesson_total"] = round(
+            float(rules["max_minutes_per_lesson"]) * float(rules["multiplier"]), 2)
+        return rules
+
+    def _lesson_value(self, correct, rules):
+        rate = float(rules["minutes_per_problem"]) * 60
+        cap = float(rules["max_minutes_per_lesson"]) * 60
+        return min(cap, max(0, int(correct)) * rate) * float(rules["multiplier"])
 
     # -- public
+    def rules(self):
+        with self.lock:
+            return self._rules()
+
+    def set_rules(self, changes):
+        with self.lock:
+            saved = json.loads(self._state("rules", "{}"))
+            for key, value in changes.items():
+                if key in RULE_LIMITS:
+                    lo, hi = RULE_LIMITS[key]
+                    value = float(value)
+                    if not lo <= value <= hi:
+                        raise ValueError(f"{key} must be between {lo} and {hi}")
+                    saved[key] = value
+                elif key == "repeat_lessons_earn":
+                    saved[key] = bool(value)
+            self._set_state("rules", json.dumps(saved))
+            return self._rules()
+
     def balance(self):
         with self.lock:
             return self._balance()
 
     def earn(self, lesson, correct, total=None, note=None):
-        """Credit a lesson. Each lesson can earn at most the cap in total, so
-        retaking a lesson only earns the improvement over the best attempt."""
-        target = self.lesson_value(correct)
+        """Credit a lesson. With repeat_lessons_earn off, each lesson can earn
+        at most its full value in total, so a retake only earns the
+        improvement over the best attempt. With it on, every completion
+        earns in full (a duplicate report within 2 minutes is ignored)."""
         now = time.time()
         with self.lock:
+            rules = self._rules()
+            target = self._lesson_value(correct, rules)
             if lesson:
                 row = self.db.execute(
-                    "SELECT seconds, best_correct FROM lesson_credit WHERE lesson=?",
+                    "SELECT seconds, best_correct, updated FROM lesson_credit WHERE lesson=?",
                     (lesson,)).fetchone()
                 prev = row["seconds"] if row else 0.0
                 best = max(int(correct), row["best_correct"] or 0) if row else int(correct)
-                delta = max(0.0, target - prev)
+                if not rules["repeat_lessons_earn"]:
+                    delta = max(0.0, target - prev)
+                elif row and now - (row["updated"] or 0) < REPEAT_GUARD:
+                    delta = 0.0
+                else:
+                    delta = target
                 self.db.execute(
                     "INSERT INTO lesson_credit(lesson, seconds, best_correct, total, updated) "
                     "VALUES(?, ?, ?, ?, ?) ON CONFLICT(lesson) DO UPDATE SET "
@@ -257,10 +307,6 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return False
 
-    def _rules(self):
-        return {"minutes_per_problem": self.cfg["minutes_per_problem"],
-                "max_minutes_per_lesson": self.cfg["max_minutes_per_lesson"]}
-
     # -- routes
     def do_HEAD(self):
         self.do_GET()
@@ -275,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/status":
             return self._json({"balance_seconds": self.bank.balance(),
                                "recent": self.bank.ledger(5, kind="earn"),
-                               "rules": self._rules()})
+                               "rules": self.bank.rules()})
         if path == "/api/parent/ledger":
             if not self._parent_ok():
                 return self._error(HTTPStatus.UNAUTHORIZED, "login required")
@@ -283,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
             limit = min(int(q.get("limit", ["200"])[0]), 2000)
             return self._json({"balance_seconds": self.bank.balance(),
                                "ledger": self.bank.ledger(limit),
-                               "rules": self._rules()})
+                               "rules": self.bank.rules()})
         if path == "/extension/update.xml":
             return self._file(www / "update.xml", "text/xml")
         if path == "/extension/math-minutes.crx":
@@ -329,6 +375,11 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 return self._error(HTTPStatus.BAD_REQUEST, "minutes must be a number")
             return self._json({"balance_seconds": self.bank.adjust(seconds, body.get("note"))})
+        if path == "/api/parent/rules":
+            try:
+                return self._json({"rules": self.bank.set_rules(body)})
+            except (TypeError, ValueError) as e:
+                return self._error(HTTPStatus.BAD_REQUEST, str(e))
         if path == "/api/parent/credit-lesson":
             correct = int(body.get("correct", 0))
             note = body.get("note") or f"Lesson credited by parent ({correct} correct)"

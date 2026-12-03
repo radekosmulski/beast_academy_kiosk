@@ -4,9 +4,9 @@ A locked-down laptop that does two things: Beast Academy and YouTube Kids.
 Finishing Beast Academy lessons earns YouTube minutes, which go into a bank
 and are spent while watching.
 
-- **Earning:** 1 minute per correct problem, up to 10 minutes per lesson.
-  Each lesson can earn at most 10 minutes in total, so a retake only earns
-  the improvement on her best score.
+- **Earning:** 1 minute per correct problem, capped at 10 per lesson, then
+  multiplied by 1.5, so a lesson earns up to 15 minutes. Repeating a lesson
+  earns minutes again. All of this can be changed on the parent page.
 - **Spending:** a countdown runs while YouTube Kids is open. When it hits
   zero, the kiosk goes back to the home screen.
 - **Parent page:** `http://kiosk.local:8080/parent` from any phone or
@@ -74,9 +74,15 @@ reloads the kiosk.
 
 ## Settings
 
-`/etc/math-minutes/config.json` holds `minutes_per_problem` and
-`max_minutes_per_lesson`. After changing them, run
-`sudo systemctl restart math-minutes`.
+You can change the earning rules on the parent page under **Earning rules**.
+They're saved in the bank database, so re-running the installer keeps them.
+
+| Rule | Starting value |
+|---|---|
+| Minutes per correct problem | 1 |
+| Cap per lesson | 10 minutes |
+| Multiplier (applied after the cap) | 1.5, so up to 15 minutes per lesson |
+| Repeated lessons earn full minutes | On. Turn it off so a retake only earns the improvement on her best score |
 
 ## Troubleshooting
 

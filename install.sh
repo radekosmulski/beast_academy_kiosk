@@ -65,8 +65,6 @@ cfg = {
     "parent_pin_hash": os.environ["PIN_HASH"],
     "kiosk_token": secrets.token_urlsafe(32),
     "secret": secrets.token_urlsafe(32),
-    "minutes_per_problem": 1,
-    "max_minutes_per_lesson": 10,
     "db_path": "/var/lib/math-minutes/bank.db",
     "www_dir": "/var/lib/math-minutes/www",
 }
