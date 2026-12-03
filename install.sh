@@ -26,7 +26,7 @@ say "Installing packages (this takes a few minutes the first time)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q \
-  chromium cage curl python3 python3-cryptography \
+  chromium cage curl python3 python3-cryptography python3-evdev \
   avahi-daemon unattended-upgrades systemd-timesyncd \
   pipewire-audio wireplumber \
   intel-media-va-driver \
@@ -107,6 +107,13 @@ systemctl daemon-reload
 systemctl enable math-minutes.service >/dev/null
 systemctl restart math-minutes.service
 systemctl enable --now avahi-daemon.service >/dev/null
+
+say "Setting up the volume keys"
+sed "s/__KIOSK_UID__/$(id -u "$KIOSK_USER")/" "$REPO_DIR/config/volume-keys.service" \
+  > /etc/systemd/system/math-minutes-volume.service
+systemctl daemon-reload
+systemctl enable math-minutes-volume.service >/dev/null
+systemctl restart math-minutes-volume.service
 
 say "Setting up kiosk autologin"
 install -d /etc/systemd/system/getty@tty1.service.d

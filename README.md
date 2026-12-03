@@ -40,6 +40,7 @@ and are spent while watching.
 | `extension/` | Chromium extension (Manifest V3) |
 | `extension/detector.js` | Spots a finished lesson from Beast Academy's `completedByBlockID` response and counts the correct answers |
 | `tools/pack_crx.py` | Signs the extension as a CRX so Chromium can force-install it |
+| `tools/volume-keys.py` | Makes the laptop's volume keys work (the kiosk compositor ignores them) |
 | `config/` | Chromium lockdown policy and the systemd unit |
 | `kiosk/` | Kiosk session startup |
 | `install.sh` | Sets everything up |
@@ -89,5 +90,6 @@ They're saved in the bank database, so re-running the installer keeps them.
 - Server logs: `journalctl -u math-minutes -f`
 - Kiosk session logs: `journalctl _UID=$(id -u kiosk) -b`
 - Restart the kiosk screen: `sudo systemctl restart getty@tty1`
+- Volume keys not working: `journalctl -u math-minutes-volume -b`
 - A site or video doesn't load: it's probably blocked by the allowlist in
   `config/chromium-policy.json.in`. Add the domain and re-run the installer.

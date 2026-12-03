@@ -1,0 +1,15 @@
+[Unit]
+Description=Math Minutes volume keys
+After=getty@tty1.service
+
+[Service]
+User=kiosk
+SupplementaryGroups=input
+# __KIOSK_UID__ is filled in by install.sh
+Environment=XDG_RUNTIME_DIR=/run/user/__KIOSK_UID__
+ExecStart=/usr/bin/python3 /opt/math-minutes/tools/volume-keys.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
