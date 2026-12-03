@@ -93,11 +93,14 @@
     timesup: "⏰ Time's up! Do some maths to earn more.",
     empty: "You need to earn some minutes first 🙂",
     offline: "Something went wrong. Ask a grown-up for help.",
+    blocked: "That page isn't allowed here",
+    neterror: "That page didn't load. Check the internet or try again.",
   };
   const params = new URLSearchParams(location.search);
   if (MESSAGES[params.get("msg")]) {
     const m = document.getElementById("msg");
-    m.textContent = MESSAGES[params.get("msg")];
+    const site = params.get("site");
+    m.textContent = MESSAGES[params.get("msg")] + (site && params.get("msg") === "blocked" ? " (" + site + ")" : "");
     m.classList.add("show");
     history.replaceState(null, "", "/");
   }

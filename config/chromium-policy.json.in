@@ -3,6 +3,8 @@
   "URLAllowlist": [
     "http://127.0.0.1:__PORT__",
     "beastacademy.com",
+    "login.artofproblemsolving.com",
+    "sso.aopsacademy.org",
     "youtubekids.com",
     "accounts.google.com",
     "accounts.youtube.com"

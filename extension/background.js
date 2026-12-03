@@ -57,6 +57,19 @@ async function handle(msg, sender) {
   return { error: "unknown message" };
 }
 
+// Blocked or failed pages are dead ends in kiosk mode (no address bar, and
+// the extension can't draw a Home button on Chrome's error page), so send the
+// tab home instead and say which site it was.
+chrome.webNavigation.onErrorOccurred.addListener(d => {
+  if (d.frameId !== 0 || d.error === "net::ERR_ABORTED") return;
+  if (d.url.startsWith(HOME)) return; // home itself failing: don't loop
+  let site = "";
+  try { site = new URL(d.url).hostname; } catch (e) {}
+  const msg = /BLOCKED_BY_ADMINISTRATOR/.test(d.error) ? "blocked" : "neterror";
+  console.warn("[MathMinutes]", d.error, d.url);
+  chrome.tabs.update(d.tabId, { url: HOME + "?msg=" + msg + "&site=" + encodeURIComponent(site) });
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   handle(msg, sender).then(sendResponse, e => sendResponse({ error: String(e) }));
   return true; // keep the channel open for the async reply

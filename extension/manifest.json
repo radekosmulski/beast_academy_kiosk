@@ -4,7 +4,7 @@
   "description": "Earn YouTube Kids minutes by finishing Beast Academy lessons.",
   "version": "0.1.0",
   "background": { "service_worker": "background.js" },
-  "permissions": ["tabs"],
+  "permissions": ["tabs", "webNavigation"],
   "host_permissions": [
     "http://127.0.0.1:8080/*",
     "https://beastacademy.com/*",
