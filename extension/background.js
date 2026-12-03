@@ -16,8 +16,27 @@ async function api(path, body) {
   return r.json();
 }
 
-function goHome(tabId, msg) {
-  chrome.tabs.update(tabId, { url: HOME + (msg ? "?msg=" + msg : "") });
+// Going home also closes every other tab and window, so nothing (like a
+// YouTube Kids tab left open behind the home screen) keeps running unseen.
+async function goHome(tabId, msg, site) {
+  const q = new URLSearchParams();
+  if (msg) q.set("msg", msg);
+  if (site) q.set("site", site);
+  await chrome.tabs.update(tabId, { url: HOME + (q.toString() ? "?" + q : "") });
+  const others = (await chrome.tabs.query({})).filter(t => t.id !== tabId).map(t => t.id);
+  if (others.length) chrome.tabs.remove(others).catch(() => {});
+}
+
+// Only the tab she is actually looking at may spend time: the active tab of
+// the most recently focused window. A YouTube Kids page hidden behind other
+// tabs or windows still reports itself "visible" under the kiosk compositor.
+async function isOnScreen(tabId) {
+  try {
+    const [tab, win] = await Promise.all([chrome.tabs.get(tabId), chrome.windows.getLastFocused()]);
+    return tab.active && tab.windowId === win.id;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function handle(msg, sender) {
@@ -36,6 +55,10 @@ async function handle(msg, sender) {
     }
     case "yt-tick": {
       try {
+        if (!(await isOnScreen(tabId))) {
+          const s = await api("/api/status");
+          return { balance: s.balance_seconds, paused: true };
+        }
         const s = await api("/api/spend", { seconds: msg.seconds });
         if (s.balance_seconds < 1) goHome(tabId, "timesup");
         return { balance: s.balance_seconds };
@@ -67,7 +90,7 @@ chrome.webNavigation.onErrorOccurred.addListener(d => {
   try { site = new URL(d.url).hostname; } catch (e) {}
   const msg = /BLOCKED_BY_ADMINISTRATOR/.test(d.error) ? "blocked" : "neterror";
   console.warn("[MathMinutes]", d.error, d.url);
-  chrome.tabs.update(d.tabId, { url: HOME + "?msg=" + msg + "&site=" + encodeURIComponent(site) });
+  goHome(d.tabId, msg, site);
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

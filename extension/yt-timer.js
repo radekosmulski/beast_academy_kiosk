@@ -20,9 +20,11 @@
     overlay.setTime(balance);
   });
 
+  let paused = false; // set when the service worker says we're not on screen
+
   // Smooth one-second countdown for display while the page is visible.
   setInterval(() => {
-    if (balance == null || document.visibilityState !== "visible") return;
+    if (balance == null || paused || document.visibilityState !== "visible") return;
     balance = Math.max(0, balance - 1);
     overlay.setTime(balance);
   }, 1000);
@@ -34,6 +36,7 @@
     lastTick = now;
     if (document.visibilityState !== "visible") return;
     const r = await send({ type: "yt-tick", seconds: Math.min(elapsed, 30) });
+    paused = !!r.paused;
     if (typeof r.balance === "number") {
       balance = r.balance;
       overlay.setTime(balance);
