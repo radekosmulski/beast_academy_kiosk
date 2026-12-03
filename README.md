@@ -38,7 +38,7 @@ and are spent while watching.
 | `server/bank.py` | The bank server (Python standard library only) |
 | `server/static/` | Kiosk home screen and parent page |
 | `extension/` | Chromium extension (Manifest V3) |
-| `extension/detector.js` | **Placeholder.** Rules for spotting a finished lesson, to be written from a HAR recording |
+| `extension/detector.js` | Spots a finished lesson from Beast Academy's `completedByBlockID` response and counts the correct answers |
 | `tools/pack_crx.py` | Signs the extension as a CRX so Chromium can force-install it |
 | `config/` | Chromium lockdown policy and the systemd unit |
 | `kiosk/` | Kiosk session startup |
