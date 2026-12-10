@@ -5,9 +5,9 @@
 (() => {
   const TAG = "__mathMinutes";
   const MAX = 500000; // truncate very large bodies
-  // Only lesson traffic is forwarded; Beast Academy also loads ~1 MB comic
-  // pages from /api/library that we have no use for.
-  const FORWARD = /\/api\/trainer\//i;
+  // Only lesson and Lab traffic is forwarded; Beast Academy also loads ~1 MB
+  // comic pages from /api/library that we have no use for.
+  const FORWARD = /\/api\/(trainer|lab)\//i;
 
   const clip = s => (typeof s === "string" && s.length > MAX ? s.slice(0, MAX) : s);
   const post = evt => {

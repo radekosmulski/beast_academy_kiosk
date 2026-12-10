@@ -52,7 +52,8 @@ window.MathMinutesOverlay = (() => {
         const t = document.createElement("div");
         t.textContent = text;
         t.style.cssText = "position:fixed;left:50%;top:24px;transform:translateX(-50%);" +
-          "z-index:2147483647;background:#2f9e44;color:#fff;padding:14px 26px;border-radius:999px;" +
+          "z-index:2147483647;background:#2f9e44;color:#fff;padding:14px 26px;border-radius:28px;" +
+          "max-width:90vw;width:max-content;text-align:center;line-height:1.25;" +
           "font:800 22px/1 'Noto Sans',system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);";
         document.documentElement.appendChild(t);
         setTimeout(() => t.remove(), 5000);
