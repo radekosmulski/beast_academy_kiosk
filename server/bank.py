@@ -40,11 +40,13 @@ RULE_DEFAULTS = {
     "max_minutes_per_lesson": 10.0, # ...capped per lesson...
     "multiplier": 1.5,              # ...then multiplied (1.5 -> up to 15 min)
     "repeat_lessons_earn": True,    # False: retakes only earn the improvement
+    "repeat_multiplier": 0.5,       # with repeats on, a retake earns this share
 }
 RULE_LIMITS = {
     "minutes_per_problem": (0, 10),
     "max_minutes_per_lesson": (0, 120),
     "multiplier": (0, 10),
+    "repeat_multiplier": (0, 1),
 }
 REPEAT_GUARD = 120  # ignore a second report of the same lesson within 2 min
 
@@ -161,18 +163,22 @@ class Bank:
         with self.lock:
             return self._balance()
 
-    def earn(self, lesson, correct, total=None, note=None, attempt=None):
-        """Credit a lesson. With repeat_lessons_earn off, each lesson can earn
-        at most its full value in total, so a retake only earns the
-        improvement over the best attempt. With it on, every completion
-        earns in full (a duplicate report within 2 minutes is ignored).
+    def earn(self, lesson, correct, total=None, note=None, attempt=None, repeat=False):
+        """Credit a lesson. Returns (seconds earned, balance, was it a retake).
+
+        A lesson is a retake if the caller says so (Beast Academy lists an
+        earlier completed attempt) or this bank has credited it before.
+        With repeat_lessons_earn on, a retake earns repeat_multiplier of the
+        usual value (a duplicate report within 2 minutes earns nothing).
+        With it off, a lesson can earn at most its full value in total, so a
+        retake only earns the improvement over the best attempt.
         An attempt id is only ever credited once."""
         now = time.time()
         with self.lock:
             if attempt:
                 if self.db.execute("SELECT 1 FROM credited_attempt WHERE attempt=?",
                                    (attempt,)).fetchone():
-                    return 0.0, self._balance()
+                    return 0.0, self._balance(), bool(repeat)
                 self.db.execute("INSERT INTO credited_attempt(attempt, lesson, ts) VALUES(?, ?, ?)",
                                 (attempt, lesson, now))
             rules = self._rules()
@@ -183,10 +189,13 @@ class Bank:
                     (lesson,)).fetchone()
                 prev = row["seconds"] if row else 0.0
                 best = max(int(correct), row["best_correct"] or 0) if row else int(correct)
+                repeat = bool(repeat) or row is not None
                 if not rules["repeat_lessons_earn"]:
                     delta = max(0.0, target - prev)
                 elif row and now - (row["updated"] or 0) < REPEAT_GUARD:
                     delta = 0.0
+                elif repeat:
+                    delta = target * float(rules["repeat_multiplier"])
                 else:
                     delta = target
                 self.db.execute(
@@ -196,13 +205,16 @@ class Bank:
                     "total=COALESCE(excluded.total, total), updated=excluded.updated",
                     (lesson, prev + delta, best, total, now))
             else:
-                delta = target
+                repeat = bool(repeat)
+                delta = target * float(rules["repeat_multiplier"]) if repeat else target
             if delta > 0:
-                default_note = f"{int(correct)} correct" + (f" of {total}" if total else "")
+                note = note or f"{int(correct)} correct" + (f" of {total}" if total else "")
+                if repeat and rules["repeat_lessons_earn"]:
+                    note += f" · retake ({round(float(rules['repeat_multiplier']) * 100)}%)"
                 self.db.execute(
                     "INSERT INTO ledger(ts, kind, seconds, lesson, note) VALUES(?, 'earn', ?, ?, ?)",
-                    (now, delta, lesson, note or default_note))
-            return delta, self._balance()
+                    (now, delta, lesson, note))
+            return delta, self._balance(), repeat
 
     def spend(self, requested):
         """Deduct watched time. Ticks are clamped to wall-clock time since the
@@ -365,9 +377,10 @@ class Handler(BaseHTTPRequestHandler):
             if not lesson:
                 return self._error(HTTPStatus.BAD_REQUEST, "lesson required")
             attempt = str(body.get("attempt") or "").strip() or None
-            earned, bal = self.bank.earn(lesson, int(body.get("correct", 0)),
-                                         body.get("total"), body.get("note"), attempt)
-            return self._json({"earned_seconds": earned, "balance_seconds": bal})
+            earned, bal, repeat = self.bank.earn(
+                lesson, int(body.get("correct", 0)), body.get("total"), body.get("note"),
+                attempt, bool(body.get("repeat")))
+            return self._json({"earned_seconds": earned, "balance_seconds": bal, "repeat": repeat})
 
         # parent endpoints
         if path == "/api/parent/login":
@@ -396,8 +409,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/parent/credit-lesson":
             correct = int(body.get("correct", 0))
             note = body.get("note") or f"Lesson credited by parent ({correct} correct)"
-            earned, bal = self.bank.earn(None, correct, None, note)
-            return self._json({"earned_seconds": earned, "balance_seconds": bal})
+            earned, bal, repeat = self.bank.earn(None, correct, None, note,
+                                                 repeat=bool(body.get("repeat")))
+            return self._json({"earned_seconds": earned, "balance_seconds": bal, "repeat": repeat})
         self._error(HTTPStatus.NOT_FOUND, "not found")
 
 

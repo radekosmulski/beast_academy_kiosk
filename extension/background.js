@@ -69,9 +69,10 @@ async function handle(msg, sender) {
     }
     case "ba-lesson-complete": {
       const r = await api("/api/earn", {
-        lesson: msg.lesson, attempt: msg.attempt, correct: msg.correct, total: msg.total, note: msg.note,
+        lesson: msg.lesson, attempt: msg.attempt, correct: msg.correct, total: msg.total,
+        note: msg.note, repeat: !!msg.repeat,
       });
-      return { earned: r.earned_seconds, balance: r.balance_seconds };
+      return { earned: r.earned_seconds, balance: r.balance_seconds, repeat: r.repeat };
     }
     case "go-home":
       goHome(tabId);

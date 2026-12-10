@@ -5,8 +5,9 @@ Finishing Beast Academy lessons earns YouTube minutes, which go into a bank
 and are spent while watching.
 
 - **Earning:** 1 minute per correct problem, capped at 10 per lesson, then
-  multiplied by 1.5, so a lesson earns up to 15 minutes. Repeating a lesson
-  earns minutes again. All of this can be changed on the parent page.
+  multiplied by 1.5, so a lesson earns up to 15 minutes. A retake of a
+  lesson she's finished before earns half. All of this can be changed on the
+  parent page.
 - **Spending:** a countdown runs while YouTube Kids is open. When it hits
   zero, the kiosk goes back to the home screen.
 - **Parent page:** `http://kiosk.local:8080/parent` from any phone or
@@ -83,7 +84,12 @@ They're saved in the bank database, so re-running the installer keeps them.
 | Minutes per correct problem | 1 |
 | Cap per lesson | 10 minutes |
 | Multiplier (applied after the cap) | 1.5, so up to 15 minutes per lesson |
-| Repeated lessons earn full minutes | On. Turn it off so a retake only earns the improvement on her best score |
+| Retakes earn minutes | On. Turn it off so a retake only earns the improvement on her best score |
+| A retake earns | 50% of a new lesson |
+
+A lesson counts as a retake if Beast Academy lists an earlier completed
+attempt of it, including ones from before the kiosk existed, or if the kiosk
+has credited it before.
 
 ## Troubleshooting
 

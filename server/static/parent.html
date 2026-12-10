@@ -63,7 +63,10 @@
         <input id="correct" type="number" min="0" max="50" inputmode="numeric" placeholder="Problems correct">
         <button type="submit">Credit</button>
       </form>
-      <div class="hint" id="creditHint">Use this until automatic detection is set up, or if it misses a lesson.</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)">
+        <input id="creditRepeat" type="checkbox" style="width:auto"> It was a retake
+      </label>
+      <div class="hint" id="creditHint">For lessons automatic detection missed.</div>
     </div>
 
     <div class="card">
@@ -96,9 +99,13 @@
         </div>
         <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)">
           <input id="rRepeat" type="checkbox" style="width:auto">
-          Repeated lessons earn full minutes
+          Retakes earn minutes
         </label>
-        <div class="hint">Off: a retake only earns the improvement on her best score.</div>
+        <div class="row" style="margin-top:8px">
+          <div><label for="rRepeatPct">A retake earns (% of a new lesson)</label>
+            <input id="rRepeatPct" type="number" step="5" min="0" max="100"></div>
+        </div>
+        <div class="hint">Unticked: a retake only earns the improvement on her best score.</div>
         <div class="quick"><button type="submit">Save rules</button></div>
       </form>
     </div>
@@ -135,10 +142,12 @@
     const r = d.rules;
     $("rules").textContent = `${r.minutes_per_problem} min per correct problem, capped at ${r.max_minutes_per_lesson}` +
       (r.multiplier != 1 ? `, ×${r.multiplier} = up to ${r.max_minutes_per_lesson_total} min per lesson` : " min per lesson") +
-      (r.repeat_lessons_earn ? " · repeats earn in full" : " · retakes earn the improvement only");
+      (r.repeat_lessons_earn ? ` · retakes earn ${Math.round(r.repeat_multiplier * 100)}%`
+                             : " · retakes earn the improvement only");
     if (!$("rulesForm").contains(document.activeElement)) {
       $("rRate").value = r.minutes_per_problem; $("rCap").value = r.max_minutes_per_lesson;
       $("rMult").value = r.multiplier; $("rRepeat").checked = !!r.repeat_lessons_earn;
+      $("rRepeatPct").value = Math.round(r.repeat_multiplier * 100); $("rRepeatPct").disabled = !r.repeat_lessons_earn;
     }
     const tb = $("ledger"); tb.innerHTML = "";
     for (const e of d.ledger) {
@@ -163,16 +172,21 @@
     ev.preventDefault(); $("appErr").textContent = "";
     const correct = parseInt($("correct").value, 10);
     if (!(correct > 0)) return;
-    try { await api("/api/parent/credit-lesson", { correct }); $("correct").value = ""; await load(); }
+    try {
+      await api("/api/parent/credit-lesson", { correct, repeat: $("creditRepeat").checked });
+      $("correct").value = ""; $("creditRepeat").checked = false; await load();
+    }
     catch (e) { $("appErr").textContent = e.message; }
   };
 
+  $("rRepeat").onchange = () => { $("rRepeatPct").disabled = !$("rRepeat").checked; };
   $("rulesForm").onsubmit = async ev => {
     ev.preventDefault(); $("appErr").textContent = "";
     try {
       await api("/api/parent/rules", {
         minutes_per_problem: parseFloat($("rRate").value), max_minutes_per_lesson: parseFloat($("rCap").value),
-        multiplier: parseFloat($("rMult").value), repeat_lessons_earn: $("rRepeat").checked });
+        multiplier: parseFloat($("rMult").value), repeat_lessons_earn: $("rRepeat").checked,
+        repeat_multiplier: parseFloat($("rRepeatPct").value) / 100 });
       document.activeElement.blur(); await load();
     } catch (e) { $("appErr").textContent = e.message; }
   };

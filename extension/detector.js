@@ -15,9 +15,13 @@
 // last 30 minutes (so opening an old lesson's results page earns nothing) and
 // only once per result id (the server also refuses a result id it has seen).
 //
+// It's a retake if the response also lists an earlier completed attempt of
+// the same lesson (Beast Academy returns all of them, e.g. one from weeks ago).
+//
 // Contract: MathMinutesDetector.feed(evt) gets every forwarded network event
 // ({kind, url, method, status, reqBody, body, t}) and returns
-// { lesson, attempt, correct, total, note } when a lesson completes, else null.
+// { lesson, attempt, correct, total, note, repeat } when a lesson completes,
+// else null.
 window.MathMinutesDetector = (() => {
   const RECENT_MS = 30 * 60 * 1000;
   const COMPLETED_URL = /\/api\/trainer\/result\/completed/i;
@@ -50,6 +54,7 @@ window.MathMinutesDetector = (() => {
     const blockID = block.id != null ? block.id : r.objectID;
     const name = block.displayName || "Lesson " + blockID;
     const stars = typeof r.stars === "number" && r.stars > 0 ? " " + "★".repeat(r.stars) : "";
+    const repeat = data.results.some(x => x && x.id != r.id && x.finishStatus === "completed");
 
     return {
       lesson: "block:" + blockID,
@@ -57,6 +62,7 @@ window.MathMinutesDetector = (() => {
       correct,
       total,
       note: `${name} · ${correct}/${total} correct${stars}`,
+      repeat,
     };
   }
 
